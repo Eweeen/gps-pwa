@@ -1,0 +1,78 @@
+"use client";
+
+import Map from "@/components/Map";
+import { JSX, useCallback, useEffect, useRef, useState } from "react";
+import { Map as MapLibre } from "maplibre-gl";
+import { GeolocationProvider } from "@/lib/context/GeolocationContext";
+import GeolocationGate from "@/components/GeolocationGate";
+import UserLocationControl from "@/components/UserLocationControl";
+import Navbar from "@/components/Navbar";
+import { useViewportHeight } from "@/lib/hooks/useViewportHeight";
+import { GraphHopperHit, GraphHopperPath } from "@/lib/map/types";
+import Destination from "@/components/Destination";
+import Navigation from "@/components/Navigation";
+
+type Screen =
+  | { mode: "idle" }
+  | { mode: "previewing"; destination: GraphHopperHit }
+  | { mode: "navigating"; destination: GraphHopperHit; route: GraphHopperPath };
+
+export default function Home(): JSX.Element {
+  const mapRef = useRef<MapLibre | null>(null);
+  const [mapInstance, setMapInstance] = useState<MapLibre | null>(null);
+  const handleMapReady = useCallback((map: MapLibre | null) => {
+    setMapInstance(map);
+  }, []);
+  const [screen, setScreen] = useState<Screen>({ mode: "idle" });
+
+  useViewportHeight();
+
+  return (
+    <GeolocationProvider>
+      <div className="w-full h-full relative">
+        <GeolocationGate>
+          <Map
+            ref={mapRef}
+            disableInteractions={false}
+            onMapReady={handleMapReady}
+          />
+
+          {screen.mode === "idle" && (
+            <>
+              <Navbar
+                onSearchSelect={(dest) =>
+                  setScreen({ mode: "previewing", destination: dest })
+                }
+              />
+              <UserLocationControl map={mapInstance} />
+            </>
+          )}
+
+          {screen.mode === "previewing" && (
+            <Destination
+              map={mapInstance}
+              destination={screen.destination}
+              onStart={(route) =>
+                setScreen({
+                  mode: "navigating",
+                  destination: screen.destination,
+                  route,
+                })
+              }
+              onClose={() => setScreen({ mode: "idle" })}
+            />
+          )}
+
+          {screen.mode === "navigating" && (
+            <Navigation
+              map={mapInstance}
+              destination={screen.destination}
+              route={screen.route}
+              onExit={() => setScreen({ mode: "idle" })}
+            />
+          )}
+        </GeolocationGate>
+      </div>
+    </GeolocationProvider>
+  );
+}

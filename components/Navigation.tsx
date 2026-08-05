@@ -1,0 +1,262 @@
+"use client";
+
+import { JSX, useCallback, useEffect, useRef, useState } from "react";
+import { GeoJSONSource, Map as MapLibre, Marker } from "maplibre-gl";
+import { LocateFixed, X } from "lucide-react";
+import { GraphHopperHit, GraphHopperPath } from "@/lib/map/types";
+import { useGeolocationContext } from "@/lib/context/GeolocationContext";
+import { useNavigationCamera } from "@/lib/hooks/useNavigationCamera";
+import { useNavigationInstructions } from "@/lib/hooks/useNavigationInstructions";
+import { useRouteProgress } from "@/lib/hooks/useRouteProgress";
+import InstructionIcon from "@/components/InstructionIcon";
+import {
+  buildUserDirectionPoint,
+  formatDistance,
+  getRouteBearing,
+} from "@/lib/map/utils";
+
+interface NavigationProps {
+  map: MapLibre | null;
+  destination: GraphHopperHit;
+  route: GraphHopperPath;
+  onExit: () => void;
+}
+
+const TRAVELED_SOURCE_ID = "route-traveled";
+const REMAINING_SOURCE_ID = "route-remaining";
+
+export default function Navigation({
+  map,
+  destination,
+  route,
+  onExit,
+}: NavigationProps): JSX.Element {
+  const { position } = useGeolocationContext();
+  const [followUser, setFollowUser] = useState(true);
+  const [showFreeMapBadge, setShowFreeMapBadge] = useState(false);
+  const userMarkerRef = useRef<Marker | null>(null);
+  const userMarkerElementRef = useRef<HTMLElement | null>(null);
+
+  const { recenter } = useNavigationCamera({
+    map,
+    active: true,
+    route,
+    follow: followUser,
+  });
+  const progress = useRouteProgress(route);
+  const { current, next, distanceToNext } = useNavigationInstructions(
+    route,
+    progress.distanceAlongRoute,
+  );
+
+  const handleRecenter = useCallback(() => {
+    setFollowUser(true);
+    setShowFreeMapBadge(false);
+    recenter();
+  }, [recenter]);
+
+  useEffect(() => {
+    // Désactive le suivi automatique si l'utilisateur manipule la carte.
+    if (!map) return;
+
+    const handleUserInteraction = () => {
+      setFollowUser(false);
+      setShowFreeMapBadge(true);
+    };
+
+    window.addEventListener("touchmove", handleUserInteraction, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("touchmove", handleUserInteraction);
+    };
+  }, [followUser, map]);
+
+  /**
+   * Met à jour le marker utilisateur en fonction de sa position et du cap de la route.
+   * Le marker est mis à jour à chaque mouvement de la carte pour éviter un décalage visuel.
+   * La flèche est orientée en fonction du cap de la route calculé par getRouteBearing().
+   * Le marker est ajouté à la carte lors du premier rendu et retiré lors du démontage.
+   */
+  useEffect(() => {
+    if (!map || !position) return;
+
+    const { latitude, longitude } = position.coords;
+    const bearing = getRouteBearing(route, position) ?? 0;
+
+    const updateUserMarker = () => {
+      userMarkerRef.current?.setLngLat([longitude, latitude]);
+
+      const currentMapBearing = map.getBearing();
+      const currentArrowBearing =
+        ((bearing - currentMapBearing + 540) % 360) - 180;
+
+      const arrow = userMarkerElementRef.current?.querySelector("svg");
+      if (arrow instanceof SVGElement) {
+        arrow.style.transformOrigin = "center";
+        arrow.style.transformBox = "fill-box";
+        arrow.style.transform = `rotate(${currentArrowBearing}deg)`;
+      }
+    };
+
+    // La flèche utilisateur est un marker custom qui suit la position GPS et le cap de la route.
+    if (!userMarkerRef.current) {
+      const el = buildUserDirectionPoint();
+      userMarkerElementRef.current = el;
+      userMarkerRef.current = new Marker({ element: el })
+        .setLngLat([longitude, latitude])
+        .addTo(map);
+    } else {
+      updateUserMarker();
+    }
+
+    updateUserMarker();
+
+    map.on("move", updateUserMarker);
+
+    return () => {
+      map.off("move", updateUserMarker);
+    };
+  }, [map, position, route]);
+
+  useEffect(() => {
+    return () => {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      userMarkerElementRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!map) return;
+
+    // Deux couches distinctes : le trajet déjà parcouru et le trajet restant.
+    if (!map.getSource(REMAINING_SOURCE_ID)) {
+      map.addSource(REMAINING_SOURCE_ID, {
+        type: "geojson",
+        data: turfEmptyLine(),
+      });
+      map.addLayer({
+        id: "route-remaining-line",
+        type: "line",
+        source: REMAINING_SOURCE_ID,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#3b82f6", "line-width": 6 },
+      });
+    }
+
+    if (!map.getSource(TRAVELED_SOURCE_ID)) {
+      map.addSource(TRAVELED_SOURCE_ID, {
+        type: "geojson",
+        data: turfEmptyLine(),
+      });
+      map.addLayer({
+        id: "route-traveled-line",
+        type: "line",
+        source: TRAVELED_SOURCE_ID,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#9ca3af", "line-width": 6 },
+      });
+    }
+
+    return () => {
+      if (map.getLayer("route-remaining-line"))
+        map.removeLayer("route-remaining-line");
+      if (map.getLayer("route-traveled-line"))
+        map.removeLayer("route-traveled-line");
+      if (map.getSource(REMAINING_SOURCE_ID))
+        map.removeSource(REMAINING_SOURCE_ID);
+      if (map.getSource(TRAVELED_SOURCE_ID))
+        map.removeSource(TRAVELED_SOURCE_ID);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (!map) return;
+
+    const remainingSource = map.getSource(REMAINING_SOURCE_ID) as
+      | GeoJSONSource
+      | undefined;
+    const traveledSource = map.getSource(TRAVELED_SOURCE_ID) as
+      | GeoJSONSource
+      | undefined;
+
+    // Les lignes du trajet se mettent à jour à chaque nouveau calcul de progression.
+    if (remainingSource && progress.remainingLine) {
+      remainingSource.setData(progress.remainingLine);
+    }
+    if (traveledSource && progress.traveledLine) {
+      traveledSource.setData(progress.traveledLine);
+    }
+  }, [map, progress.remainingLine, progress.traveledLine]);
+
+  return (
+    <>
+      <button
+        className="absolute top-[calc(6rem+env(safe-area-inset-top))] left-[calc(1rem+env(safe-area-inset-left))] bg-background p-2 rounded-full z-30"
+        onClick={onExit}
+        aria-label="Quitter la navigation"
+      >
+        <X width={24} height={24} className="text-foreground" />
+      </button>
+
+      {next && (
+        <div className="absolute top-[calc(1rem+env(safe-area-inset-top))] left-[calc(0.5rem+env(safe-area-inset-left))] right-[calc(0.5rem+env(safe-area-inset-right))] z-30 bg-background rounded-2xl px-4 py-3 flex items-center gap-3 shadow-md">
+          <div className="shrink-0 bg-blue-500 text-white rounded-full p-2">
+            <InstructionIcon sign={next.sign} />
+          </div>
+          <div className="flex flex-col">
+            <span className="font-semibold text-lg">
+              {formatDistance(distanceToNext)}
+            </span>
+            <span className="text-sm text-foreground/70 truncate w-full">
+              {next.text}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="absolute bottom-0 left-0 right-0 z-30 bg-background rounded-t-2xl p-4 pb-12 flex justify-between items-center">
+        {/* Center button */}
+        {!followUser && showFreeMapBadge && (
+          <button
+            type="button"
+            className="absolute -top-11 right-2 z-30 flex items-center gap-2 rounded-full bg-background px-3 py-2 shadow-md"
+            onClick={handleRecenter}
+            aria-label="Recentrer sur ma position"
+            title="Recentrer sur ma position"
+          >
+            <LocateFixed width={18} height={18} className="text-blue-600" />
+            <span className="text-sm font-medium text-foreground">
+              Recentrer
+            </span>
+          </button>
+        )}
+
+        {/* Progress infos */}
+        <div className="w-full text-center">
+          <span className="block font-semibold">
+            {formatDistance(progress.distanceRemaining)} restants
+          </span>
+          <span className="block text-xs text-foreground/60 truncate">
+            {current?.text ?? destination.name}
+          </span>
+        </div>
+        {progress.isOffRoute && (
+          <span className="text-orange-500 text-sm w-full text-center">
+            Hors trajet
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
+
+function turfEmptyLine(): GeoJSON.Feature<GeoJSON.LineString> {
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: { type: "LineString", coordinates: [] },
+  };
+}
