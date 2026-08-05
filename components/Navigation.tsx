@@ -16,6 +16,8 @@ import {
 } from "@/lib/map/utils";
 import { useRouteRecalculation } from "@/lib/hooks/useRouteRecalculation";
 import { useWakeLock } from "@/lib/hooks/useWakeLock";
+import { useSpeed } from "@/lib/hooks/useSpeed";
+import { useSpeedLimit } from "@/lib/hooks/useSpeedLimit";
 
 interface NavigationProps {
   map: MapLibre | null;
@@ -59,6 +61,10 @@ export default function Navigation({
       isOffRoute: progress.isOffRoute,
       onRecalculated: setActiveRoute,
     });
+
+  const speed = useSpeed();
+  const speedLimit = useSpeedLimit(activeRoute, progress.currentPointIndex);
+  const isOverLimit = speedLimit !== null && speed > speedLimit + 5; // marge de tolérance
 
   const handleRecenter = useCallback(() => {
     setFollowUser(true);
@@ -233,7 +239,7 @@ export default function Navigation({
         {!followUser && showFreeMapBadge && (
           <button
             type="button"
-            className="absolute -top-11 right-2 z-30 flex items-center gap-2 rounded-full bg-background px-3 py-2 shadow-md"
+            className="absolute -top-12 right-3 z-30 flex items-center gap-2 rounded-full bg-background px-3 py-2 shadow-md"
             onClick={handleRecenter}
             aria-label="Recentrer sur ma position"
             title="Recentrer sur ma position"
@@ -244,6 +250,27 @@ export default function Navigation({
             </span>
           </button>
         )}
+
+        <div className="absolute -top-22 left-3 z-30 flex flex-col items-center gap-2">
+          {/* Vitesse actuelle */}
+          <div className="rounded-full size-19 bg-background flex flex-col items-center justify-center">
+            <span
+              className={`text-3xl font-bold tabular-nums ${isOverLimit ? "text-red-400" : "text-foreground"}`}
+            >
+              {speed}
+            </span>
+            <span className="text-xs opacity-70">km/h</span>
+          </div>
+
+          {/* Panneau limitation, style panneau routier rond */}
+          {speedLimit !== null && (
+            <div className="absolute -top-1.5 -right-1.5 w-8 h-8 rounded-full bg-white border-4 border-red-600 flex items-center justify-center shadow-md overflow-hidden">
+              <span className="text-sm font-semibold text-black leading-0">
+                {speedLimit}
+              </span>
+            </div>
+          )}
+        </div>
 
         {!isOnline && (
           <div className="bg-orange-500 text-white text-sm font-medium rounded-full px-4 py-1.5 shadow-md">

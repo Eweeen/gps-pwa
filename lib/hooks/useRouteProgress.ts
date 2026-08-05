@@ -12,6 +12,7 @@ interface RouteProgress {
   isOffRoute: boolean;
   traveledLine: GeoJSON.Feature<GeoJSON.LineString> | null; // portion déjà parcourue
   remainingLine: GeoJSON.Feature<GeoJSON.LineString> | null; // portion restante
+  currentPointIndex: number;
 }
 
 const OFF_ROUTE_THRESHOLD_METERS = 40;
@@ -27,6 +28,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
     isOffRoute: false,
     traveledLine: null,
     remainingLine: null,
+    currentPointIndex: 0,
   });
 
   // Ligne complète du trajet, mémorisée pour ne pas la reconstruire à chaque tick
@@ -60,6 +62,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
 
     const distanceToRoute = snapped.properties.pointDistance ?? 0;
     const distanceAlongRoute = snapped.properties.totalDistance ?? 0; // en mètres depuis le départ
+    const currentPointIndex = snapped.properties.segmentIndex ?? 0;
     const distanceRemaining = Math.max(
       routeLengthRef.current - distanceAlongRoute,
       0,
@@ -100,6 +103,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
       isOffRoute,
       traveledLine,
       remainingLine,
+      currentPointIndex,
     });
   }, [position]);
 

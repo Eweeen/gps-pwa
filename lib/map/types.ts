@@ -53,13 +53,21 @@ export interface GraphHopperPath {
   };
   instructions: GraphHopperInstruction[];
   legs: unknown[];
-  details: object;
+  details: {
+    max_speed: GraphHopperSpeedDetail[];
+  };
   ascend: number;
   descend: number;
   snapped_waypoints: {
     type: string;
     coordinates: [number, number][];
   };
+}
+
+export interface GraphHopperSpeedDetail {
+  startIndex: number;
+  endIndex: number;
+  maxSpeed: number | null;
 }
 
 export interface GraphHopperInstruction {

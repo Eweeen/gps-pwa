@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("profile", vehicle);
   url.searchParams.set("snap_prevention", "motorway");
   url.searchParams.set("points_encoded", "false"); // renvoie du GeoJSON, pas une polyline encodée
+  url.searchParams.set("details", "max_speed");
   url.searchParams.set("locale", "fr");
   url.searchParams.set("key", process.env.GRAPHHOPPER_API_KEY!);
 
