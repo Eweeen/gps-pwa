@@ -15,6 +15,7 @@ import {
   getRouteBearing,
 } from "@/lib/map/utils";
 import { useRouteRecalculation } from "@/lib/hooks/useRouteRecalculation";
+import { useWakeLock } from "@/lib/hooks/useWakeLock";
 
 interface NavigationProps {
   map: MapLibre | null;
@@ -38,6 +39,8 @@ export default function Navigation({
   const [activeRoute, setActiveRoute] = useState(initialRoute);
   const userMarkerRef = useRef<Marker | null>(null);
   const userMarkerElementRef = useRef<HTMLElement | null>(null);
+
+  useWakeLock(true);
 
   const { recenter } = useNavigationCamera({
     map,
