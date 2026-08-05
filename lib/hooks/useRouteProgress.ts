@@ -44,6 +44,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
     ) as GeoJSON.Feature<GeoJSON.LineString>;
     routeLineRef.current = line;
     routeLengthRef.current = turf.length(line, { units });
+    offRouteStreakRef.current = 0;
   }, [route]);
 
   useEffect(() => {

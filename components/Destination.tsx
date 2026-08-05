@@ -15,6 +15,7 @@ import {
   formatDistance,
   formatDuration,
 } from "@/lib/map/utils";
+import { fetchDirections } from "@/lib/map/directions";
 
 interface DestinationProps {
   map: MapLibre | null;
@@ -91,18 +92,14 @@ export default function Destination({
       }
 
       const { point } = destination;
-      const params = new URLSearchParams({ vehicle: "car" });
-      params.append("point", `${lat},${lng}`);
-      params.append("point", `${point.lat},${point.lng}`);
 
       try {
-        const res = await fetch(`/api/directions?${params}`);
-        const data = await res.json();
-
-        if (data.error) {
-          console.error(data.error);
-          return;
-        }
+        const data = await fetchDirections({
+          fromLat: lat,
+          fromLng: lng,
+          toLat: point.lat,
+          toLng: point.lng,
+        });
 
         setRoute(data);
         const sourceId = "route";

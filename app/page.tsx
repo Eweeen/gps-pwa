@@ -1,7 +1,7 @@
 "use client";
 
 import Map from "@/components/Map";
-import { JSX, useCallback, useEffect, useRef, useState } from "react";
+import { JSX, useCallback, useRef, useState } from "react";
 import { Map as MapLibre } from "maplibre-gl";
 import { GeolocationProvider } from "@/lib/context/GeolocationContext";
 import GeolocationGate from "@/components/GeolocationGate";

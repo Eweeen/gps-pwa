@@ -14,6 +14,7 @@ import {
   formatDistance,
   getRouteBearing,
 } from "@/lib/map/utils";
+import { useRouteRecalculation } from "@/lib/hooks/useRouteRecalculation";
 
 interface NavigationProps {
   map: MapLibre | null;
@@ -28,26 +29,33 @@ const REMAINING_SOURCE_ID = "route-remaining";
 export default function Navigation({
   map,
   destination,
-  route,
+  route: initialRoute,
   onExit,
 }: NavigationProps): JSX.Element {
   const { position } = useGeolocationContext();
   const [followUser, setFollowUser] = useState(true);
   const [showFreeMapBadge, setShowFreeMapBadge] = useState(false);
+  const [activeRoute, setActiveRoute] = useState(initialRoute);
   const userMarkerRef = useRef<Marker | null>(null);
   const userMarkerElementRef = useRef<HTMLElement | null>(null);
 
   const { recenter } = useNavigationCamera({
     map,
     active: true,
-    route,
+    route: activeRoute,
     follow: followUser,
   });
-  const progress = useRouteProgress(route);
+  const progress = useRouteProgress(activeRoute);
   const { current, next, distanceToNext } = useNavigationInstructions(
-    route,
+    activeRoute,
     progress.distanceAlongRoute,
   );
+  const { isRecalculating, recalculationError, isOnline } =
+    useRouteRecalculation({
+      destination,
+      isOffRoute: progress.isOffRoute,
+      onRecalculated: setActiveRoute,
+    });
 
   const handleRecenter = useCallback(() => {
     setFollowUser(true);
@@ -83,7 +91,7 @@ export default function Navigation({
     if (!map || !position) return;
 
     const { latitude, longitude } = position.coords;
-    const bearing = getRouteBearing(route, position) ?? 0;
+    const bearing = getRouteBearing(activeRoute, position) ?? 0;
 
     const updateUserMarker = () => {
       userMarkerRef.current?.setLngLat([longitude, latitude]);
@@ -118,7 +126,7 @@ export default function Navigation({
     return () => {
       map.off("move", updateUserMarker);
     };
-  }, [map, position, route]);
+  }, [map, position, activeRoute]);
 
   useEffect(() => {
     return () => {
@@ -217,7 +225,7 @@ export default function Navigation({
         </div>
       )}
 
-      <div className="absolute bottom-0 left-0 right-0 z-30 bg-background rounded-t-2xl p-4 pb-12 flex justify-between items-center">
+      <div className="absolute bottom-0 left-0 right-0 z-30 bg-background rounded-t-2xl p-4 pb-12 flex flex-col justify-between items-center gap-4">
         {/* Center button */}
         {!followUser && showFreeMapBadge && (
           <button
@@ -234,16 +242,37 @@ export default function Navigation({
           </button>
         )}
 
+        {!isOnline && (
+          <div className="bg-orange-500 text-white text-sm font-medium rounded-full px-4 py-1.5 shadow-md">
+            Hors connexion
+          </div>
+        )}
+
+        {recalculationError && (
+          <div className="w-full bg-red-100 text-red-700 rounded-xl px-4 py-2 text-sm text-center">
+            Impossible de recalculer l&apos;itinéraire ({recalculationError})
+          </div>
+        )}
+
         {/* Progress infos */}
         <div className="w-full text-center">
-          <span className="block font-semibold">
-            {formatDistance(progress.distanceRemaining)} restants
-          </span>
-          <span className="block text-xs text-foreground/60 truncate">
-            {current?.text ?? destination.name}
-          </span>
+          {isRecalculating ? (
+            <span className="block font-semibold text-blue-500">
+              Recalcul de l&apos;itinéraire...
+            </span>
+          ) : (
+            <>
+              <span className="block font-semibold">
+                {formatDistance(progress.distanceRemaining)} restants
+              </span>
+              <span className="block text-xs text-foreground/60 truncate">
+                {current?.text ?? destination.name}
+              </span>
+            </>
+          )}
         </div>
-        {progress.isOffRoute && (
+
+        {progress.isOffRoute && !isRecalculating && (
           <span className="text-orange-500 text-sm w-full text-center">
             Hors trajet
           </span>
