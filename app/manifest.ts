@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "GPS Eighters",
-    short_name: "Eighters",
+    name: "GPS PWA",
+    short_name: "GPS PWA",
     description:
-      "GPS Eighters is a web application that provides users with real-time GPS tracking and navigation features. It allows users to monitor their location, track routes, and access various mapping tools for outdoor activities.",
+      "GPS PWA is a web application that provides users with real-time GPS tracking and navigation features. It allows users to monitor their location, track routes, and access various mapping tools for outdoor activities.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

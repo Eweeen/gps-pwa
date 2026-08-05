@@ -1,4 +1,4 @@
-# GPS Eighters
+# GPS PWA
 
 Application de navigation web construite avec Next.js. Elle permet de rechercher une destination, afficher l’itinéraire sur une carte et lancer une navigation guidée.
 

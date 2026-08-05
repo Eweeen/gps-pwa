@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GPS Eighters",
-  description: "A simple GPS app for Eighters",
+  title: "GPS PWA",
+  description: "A simple GPS app built with Next.js",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
