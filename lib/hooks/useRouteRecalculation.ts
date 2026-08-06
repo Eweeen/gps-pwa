@@ -38,23 +38,29 @@ export function useRouteRecalculation({
   const isRecalculatingRef = useRef(false);
   const lastRecalculationRef = useRef(0);
   const pendingRetryRef = useRef(false);
+  const positionRef = useRef(position);
+  useEffect(() => {
+    positionRef.current = position;
+  }, [position]);
 
   const recalculate = useCallback(async () => {
-    // Point de suspension garanti AVANT tout setState, pour que ce qui suit
-    // s'exécute toujours dans un vrai callback asynchrone (microtask),
-    // jamais de façon synchrone dans le corps de l'effect qui a appelé recalculate().
     await Promise.resolve();
-
-    if (!position || isRecalculatingRef.current) return;
-
-    if (!navigator.onLine) {
-      pendingRetryRef.current = true;
-      setState((s) => ({ ...s, recalculationError: "Hors connexion" }));
-      return;
-    }
+    const currentPosition = positionRef.current;
+    if (!currentPosition || isRecalculatingRef.current) return;
 
     const now = Date.now();
     if (now - lastRecalculationRef.current < cooldownMs) return;
+
+    if (!navigator.onLine) {
+      pendingRetryRef.current = true;
+      lastRecalculationRef.current = now;
+      setState((s) =>
+        s.recalculationError === "Hors connexion"
+          ? s
+          : { ...s, recalculationError: "Hors connexion" },
+      );
+      return;
+    }
 
     isRecalculatingRef.current = true;
     lastRecalculationRef.current = now;
@@ -62,12 +68,11 @@ export function useRouteRecalculation({
 
     try {
       const newRoute = await fetchDirections({
-        fromLat: position.coords.latitude,
-        fromLng: position.coords.longitude,
+        fromLat: currentPosition.coords.latitude,
+        fromLng: currentPosition.coords.longitude,
         toLat: destination.point.lat,
         toLng: destination.point.lng,
       });
-
       onRecalculated(newRoute);
       pendingRetryRef.current = false;
       setState({ isRecalculating: false, recalculationError: null });
@@ -80,7 +85,7 @@ export function useRouteRecalculation({
     } finally {
       isRecalculatingRef.current = false;
     }
-  }, [position, destination, cooldownMs, onRecalculated]);
+  }, [destination, cooldownMs, onRecalculated]);
 
   useEffect(() => {
     if (isOffRoute) {

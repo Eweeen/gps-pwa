@@ -35,7 +35,7 @@ export default function Navigation({
   route: initialRoute,
   onExit,
 }: NavigationProps): JSX.Element {
-  const { position } = useGeolocationContext();
+  const { position, isSimulating, stopSimulation } = useGeolocationContext();
   const [followUser, setFollowUser] = useState(true);
   const [showFreeMapBadge, setShowFreeMapBadge] = useState(false);
   const [activeRoute, setActiveRoute] = useState(initialRoute);
@@ -71,6 +71,11 @@ export default function Navigation({
     setShowFreeMapBadge(false);
     recenter();
   }, [recenter]);
+
+  const handleExit = useCallback(() => {
+    if (isSimulating) stopSimulation();
+    onExit();
+  }, [isSimulating, stopSimulation, onExit]);
 
   useEffect(() => {
     // Désactive le suivi automatique si l'utilisateur manipule la carte.
@@ -212,7 +217,7 @@ export default function Navigation({
     <>
       <button
         className="absolute top-[calc(6rem+env(safe-area-inset-top))] left-[calc(1rem+env(safe-area-inset-left))] bg-background p-2 rounded-full z-30"
-        onClick={onExit}
+        onClick={handleExit}
         aria-label="Quitter la navigation"
       >
         <X width={24} height={24} className="text-foreground" />

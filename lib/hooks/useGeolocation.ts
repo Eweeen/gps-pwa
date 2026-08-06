@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type GeolocationPermissionState =
   | "prompt"
@@ -129,5 +129,10 @@ export function useGeolocation(options: UseGeolocationOptions = {}) {
 
   useEffect(() => stopWatching, [stopWatching]);
 
-  return { ...state, locate, stopWatching };
+  // Mémorisé : ne change que si state, locate ou stopWatching changent réellement,
+  // pas à chaque render du composant appelant.
+  return useMemo(
+    () => ({ ...state, locate, stopWatching }),
+    [state, locate, stopWatching],
+  );
 }

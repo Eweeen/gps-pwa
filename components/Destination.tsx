@@ -30,7 +30,7 @@ export default function Destination({
   onStart,
   onClose,
 }: DestinationProps): JSX.Element {
-  const { position } = useGeolocationContext();
+  const { position, startSimulation } = useGeolocationContext();
   const markerRef = useRef<Marker | null>(null);
   const destMarkerRef = useRef<Marker | null>(null);
   const [route, setRoute] = useState<GraphHopperPath | null>(null);
@@ -178,8 +178,18 @@ export default function Destination({
   useEffect(() => {
     return () => {
       if (!map) return;
-      if (map.getLayer("route-line")) map.removeLayer("route-line");
-      if (map.getSource("route")) map.removeSource("route");
+
+      try {
+        if (map.getLayer("route-line")) map.removeLayer("route-line");
+        if (map.getSource("route")) map.removeSource("route");
+      } catch (err) {
+        // La carte peut déjà être en cours de démontage/suppression
+        // (map.remove() appelé ailleurs) : on ignore silencieusement.
+        console.warn(
+          "Impossible de nettoyer la source/layer route : la carte est déjà en cours de démontage.",
+          err,
+        );
+      }
     };
   }, [map]);
 
@@ -236,7 +246,19 @@ export default function Destination({
 
         <div className="flex-1"></div>
 
-        <div className="flex justify-end mt-4 mb-2">
+        <div className="flex items-center justify-end gap-8 mt-4 mb-2">
+          {process.env.NODE_ENV === "development" && route && (
+            <button
+              type="button"
+              className="text-orange-500 underline"
+              onClick={() => {
+                startSimulation(route);
+                handleStart(route);
+              }}
+            >
+              Simuler ce trajet (dev)
+            </button>
+          )}
           <button
             className="bg-green-600 text-white rounded-full px-6 py-3 text-lg font-semibold"
             onClick={() => route && handleStart(route)}

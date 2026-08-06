@@ -8,11 +8,11 @@ import { getRouteBearing } from "@/lib/map/utils";
 
 interface UseNavigationCameraOptions {
   map: MapLibre | null;
-  active: boolean; // permet de couper le suivi sans démonter le composant
+  active: boolean;
   route: GraphHopperPath | null;
-  follow?: boolean; // si false, la caméra ne suit pas l'utilisateur mais on peut quand même recentrer avec la fonction recenter()
-  zoom?: number; // zoom de la caméra en mode navigation
-  pitch?: number; // inclinaison de la caméra en mode navigation
+  follow?: boolean;
+  zoom?: number;
+  pitch?: number;
 }
 
 export function useNavigationCamera({
@@ -25,8 +25,6 @@ export function useNavigationCamera({
 }: UseNavigationCameraOptions) {
   const { position } = useGeolocationContext();
 
-  // Interpolation utilisée pour lisser les déplacements de la caméra.
-  // Ces valeurs vivent dans des refs pour éviter des re-renders inutiles.
   const fromRef = useRef<{ lat: number; lng: number } | null>(null);
   const toRef = useRef<{ lat: number; lng: number } | null>(null);
   const lastUpdateRef = useRef(0);
@@ -38,20 +36,19 @@ export function useNavigationCamera({
     positionRef.current = position;
   }, [position]);
 
+  // recenter() garde flyTo : c'est un appel ponctuel (clic), pas dans la
+  // boucle continue, donc aucun risque de conflit d'animations ici.
   const recenter = useCallback(() => {
     if (!map || !positionRef.current) return;
 
     const { latitude, longitude } = positionRef.current.coords;
     const bearing = getRouteBearing(route, positionRef.current) ?? 0;
 
-    // On repart de la position courante pour éviter un saut visuel
-    // quand on réactive le suivi ou qu'on recentre manuellement.
     fromRef.current = { lat: latitude, lng: longitude };
     toRef.current = { lat: latitude, lng: longitude };
     lastUpdateRef.current = performance.now();
     smoothedBearingRef.current = bearing;
 
-    // La carte revient sur l'utilisateur avec le zoom et l'inclinaison du mode navigation.
     map.flyTo({
       center: [longitude, latitude],
       zoom,
@@ -61,19 +58,16 @@ export function useNavigationCamera({
     });
   }, [map, pitch, route, zoom]);
 
-  // Capture chaque nouvelle position GPS comme cible d'interpolation
   useEffect(() => {
     if (!active || !follow || !position) return;
 
     const { latitude, longitude } = position.coords;
 
-    // Nouvelle position : elle devient la prochaine cible à interpoler.
     fromRef.current = toRef.current ?? { lat: latitude, lng: longitude };
     toRef.current = { lat: latitude, lng: longitude };
     lastUpdateRef.current = performance.now();
   }, [active, follow, position]);
 
-  // Boucle d'animation : interpole position + lisse le bearing
   useEffect(() => {
     if (!active || !map || !follow) return;
 
@@ -93,16 +87,13 @@ export function useNavigationCamera({
 
         const diff =
           ((targetBearing - smoothedBearingRef.current + 540) % 360) - 180;
-
         smoothedBearingRef.current += diff * 0.15;
 
-        // La caméra suit la position courante au lieu de sauter d'un point GPS au suivant.
-        map!.flyTo({
+        map!.jumpTo({
           center: [lng, lat],
           zoom,
           pitch,
           bearing: smoothedBearingRef.current,
-          duration: 300,
         });
       }
 
