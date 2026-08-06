@@ -21,8 +21,6 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("locale", "fr");
   url.searchParams.set("key", process.env.GRAPHHOPPER_API_KEY!);
 
-  console.log(url.toString());
-
   const res = await fetch(url.toString());
   const data: GraphHopperRouteResponse = await res.json();
 

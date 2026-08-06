@@ -267,7 +267,7 @@ export default function Navigation({
             <span className="text-xs opacity-70">km/h</span>
           </div>
 
-          {/* Panneau limitation, style panneau routier rond */}
+          {/* Panneau limitation */}
           {speedLimit !== null && (
             <div className="absolute -top-1.5 -right-1.5 w-8 h-8 rounded-full bg-white border-4 border-red-600 flex items-center justify-center shadow-md overflow-hidden">
               <span className="text-sm font-semibold text-black leading-0">

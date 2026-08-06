@@ -5,6 +5,7 @@ import { Map as MapLibre } from "maplibre-gl";
 import { GraphHopperPath } from "@/lib/map/types";
 import { useGeolocationContext } from "@/lib/context/GeolocationContext";
 import { getRouteBearing } from "@/lib/map/utils";
+import { getOffsetMapCenter } from "../map/cameraOffset";
 
 interface UseNavigationCameraOptions {
   map: MapLibre | null;
@@ -50,7 +51,7 @@ export function useNavigationCamera({
     smoothedBearingRef.current = bearing;
 
     map.flyTo({
-      center: [longitude, latitude],
+      center: getOffsetMapCenter(map, [longitude, latitude], 0.75),
       zoom,
       pitch,
       bearing,
@@ -90,7 +91,7 @@ export function useNavigationCamera({
         smoothedBearingRef.current += diff * 0.15;
 
         map!.jumpTo({
-          center: [lng, lat],
+          center: getOffsetMapCenter(map!, [lng, lat], 0.75),
           zoom,
           pitch,
           bearing: smoothedBearingRef.current,
