@@ -10,13 +10,15 @@ interface RouteProgress {
   distanceRemaining: number; // mètres restants jusqu'à l'arrivée
   distanceToRoute: number; // mètres entre l'utilisateur et le tracé (off-route)
   isOffRoute: boolean;
+  snappedPoint: [number, number] | null;
   traveledLine: GeoJSON.Feature<GeoJSON.LineString> | null; // portion déjà parcourue
   remainingLine: GeoJSON.Feature<GeoJSON.LineString> | null; // portion restante
   currentPointIndex: number;
 }
 
 const OFF_ROUTE_THRESHOLD_METERS = 40;
-const OFF_ROUTE_CONFIRM_COUNT = 3; // nb de lectures consécutives avant de confirmer
+const OFF_ROUTE_CONFIRM_MS = 4000;
+const SEARCH_WINDOW_METERS = 800; // fenêtre de recherche autour de la dernière position connue
 
 export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
   const units = "meters";
@@ -26,6 +28,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
     distanceRemaining: route?.distance ?? 0,
     distanceToRoute: 0,
     isOffRoute: false,
+    snappedPoint: null,
     traveledLine: null,
     remainingLine: null,
     currentPointIndex: 0,
@@ -34,7 +37,8 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
   // Ligne complète du trajet, mémorisée pour ne pas la reconstruire à chaque tick
   const routeLineRef = useRef<GeoJSON.Feature<GeoJSON.LineString> | null>(null);
   const routeLengthRef = useRef(0);
-  const offRouteStreakRef = useRef(0);
+  const lastDistanceRef = useRef(0);
+  const firstExceededAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!route) {
@@ -46,7 +50,8 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
     ) as GeoJSON.Feature<GeoJSON.LineString>;
     routeLineRef.current = line;
     routeLengthRef.current = turf.length(line, { units });
-    offRouteStreakRef.current = 0;
+    lastDistanceRef.current = 0;
+    firstExceededAtRef.current = null;
   }, [route]);
 
   useEffect(() => {
@@ -58,26 +63,70 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
       position.coords.latitude,
     ]);
 
-    const snapped = turf.nearestPointOnLine(line, userPoint, { units });
+    // Recherche sur une fenêtre autour de la dernière position connue plutôt
+    // que sur toute la ligne, pour rester rapide même sur un trajet long.
+    const windowStart = Math.max(
+      lastDistanceRef.current - SEARCH_WINDOW_METERS,
+      0,
+    );
+    const windowEnd = Math.min(
+      lastDistanceRef.current + SEARCH_WINDOW_METERS,
+      routeLengthRef.current,
+    );
+    const windowStartPt = turf.along(line, windowStart, { units });
+    const windowEndPt = turf.along(line, windowEnd, { units });
+
+    let searchLine = line;
+    try {
+      searchLine = turf.lineSlice(windowStartPt, windowEndPt, line);
+    } catch {
+      // fallback sur la ligne complète si le slice échoue (cas dégénéré)
+    }
+
+    let snapped = turf.nearestPointOnLine(searchLine, userPoint, { units });
+    let usedFullLine = false;
+
+    // Si le point trouvé dans la fenêtre est trop loin, on retente sur toute
+    // la ligne (cas d'un vrai gros écart, ou recalcul de route)
+    if ((snapped.properties.pointDistance ?? Infinity) > SEARCH_WINDOW_METERS) {
+      snapped = turf.nearestPointOnLine(line, userPoint, { units });
+      usedFullLine = true;
+    }
 
     const distanceToRoute = snapped.properties.pointDistance ?? 0;
-    const distanceAlongRoute = snapped.properties.totalDistance ?? 0; // en mètres depuis le départ
-    const currentPointIndex = snapped.properties.segmentIndex ?? 0;
+    const distanceAlongRoute = usedFullLine
+      ? (snapped.properties.totalDistance ?? 0)
+      : windowStart + (snapped.properties.totalDistance ?? 0);
     const distanceRemaining = Math.max(
       routeLengthRef.current - distanceAlongRoute,
       0,
     );
+    lastDistanceRef.current = distanceAlongRoute;
 
-    // Confirmation sur plusieurs lectures consécutives pour éviter les faux
-    // positifs (bruit GPS ponctuel, pont, tunnel...)
+    // L'index Turf est local à la ligne passée en paramètre (searchLine ou line).
+    // On reprojette systématiquement sur `line` pour obtenir un index global fiable,
+    // léger car il ne parcourt que jusqu'au point déjà trouvé.
+    const snappedPointCoords = snapped.geometry.coordinates as [number, number];
+    const globalSnap = usedFullLine
+      ? snapped
+      : turf.nearestPointOnLine(line, turf.point(snappedPointCoords), {
+          units,
+        });
+    const currentPointIndex = globalSnap.properties.segmentIndex ?? 0;
+
+    // Confirmation par durée plutôt que par nombre de lectures
+    const now = Date.now();
     if (distanceToRoute > OFF_ROUTE_THRESHOLD_METERS) {
-      offRouteStreakRef.current += 1;
+      if (firstExceededAtRef.current === null) {
+        firstExceededAtRef.current = now;
+      }
     } else {
-      offRouteStreakRef.current = 0;
+      firstExceededAtRef.current = null;
     }
-    const isOffRoute = offRouteStreakRef.current >= OFF_ROUTE_CONFIRM_COUNT;
+    const isOffRoute =
+      firstExceededAtRef.current !== null &&
+      now - firstExceededAtRef.current > OFF_ROUTE_CONFIRM_MS;
 
-    // Découpe la ligne en "parcouru" / "restant" pour l'affichage deux tons
     let traveledLine: GeoJSON.Feature<GeoJSON.LineString> | null = null;
     let remainingLine: GeoJSON.Feature<GeoJSON.LineString> | null = null;
 
@@ -93,7 +142,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
         remainingLine = turf.lineSlice(snappedPoint, endPoint, line);
       }
     } catch {
-      // lineSlice peut échouer sur des cas dégénérés (points quasi identiques) ; on ignore, pas critique
+      // cas dégénérés ignorés
     }
 
     setProgress({
@@ -101,11 +150,17 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
       distanceRemaining,
       distanceToRoute,
       isOffRoute,
+      snappedPoint: snapped.geometry.coordinates as [number, number],
       traveledLine,
       remainingLine,
       currentPointIndex,
     });
   }, [position]);
+
+  // Reset le streak/timer à chaque nouvelle route (recalcul)
+  useEffect(() => {
+    firstExceededAtRef.current = null;
+  }, [route]);
 
   return progress;
 }
