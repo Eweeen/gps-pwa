@@ -1,7 +1,7 @@
 "use client";
 
 import { GraphHopperHit } from "@/lib/map/types";
-import { getAllPoints, savePoint } from "@/lib/pointHistory";
+import { getAllPoints, savePoint } from "@/lib/db/pointHistory";
 import { RotateCcwClock } from "lucide-react";
 import { JSX, useEffect, useState } from "react";
 

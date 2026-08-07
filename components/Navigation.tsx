@@ -18,6 +18,7 @@ import { useRouteRecalculation } from "@/lib/hooks/useRouteRecalculation";
 import { useWakeLock } from "@/lib/hooks/useWakeLock";
 import { useSpeed } from "@/lib/hooks/useSpeed";
 import { useSpeedLimit } from "@/lib/hooks/useSpeedLimit";
+import { useTripRecorder } from "@/lib/hooks/useTripRecorder";
 
 interface NavigationProps {
   map: MapLibre | null;
@@ -43,6 +44,7 @@ export default function Navigation({
   const userMarkerElementRef = useRef<HTMLElement | null>(null);
 
   useWakeLock(true);
+  useTripRecorder(destination, true);
 
   const { recenter } = useNavigationCamera({
     map,

@@ -1,0 +1,50 @@
+import { getDB, Trip, TripPoint } from "./index";
+
+export async function createTrip(
+  id: string,
+  destinationName: string,
+): Promise<void> {
+  const db = await getDB();
+  await db.put("trips", {
+    id,
+    destinationName,
+    startedAt: Date.now(),
+    endedAt: null,
+    distanceMeters: null,
+  });
+}
+
+export async function endTrip(
+  id: string,
+  distanceMeters?: number,
+): Promise<void> {
+  const db = await getDB();
+  const trip = await db.get("trips", id);
+  if (!trip) return;
+
+  await db.put("trips", {
+    ...trip,
+    endedAt: Date.now(),
+    distanceMeters: distanceMeters ?? trip.distanceMeters,
+  });
+}
+
+export async function addTripPoints(points: TripPoint[]): Promise<void> {
+  if (points.length === 0) return;
+
+  const db = await getDB();
+  const tx = db.transaction("tripPoints", "readwrite");
+  await Promise.all(points.map((p) => tx.store.add(p)));
+  await tx.done;
+}
+
+export async function getAllTrips(): Promise<Trip[]> {
+  const db = await getDB();
+  const all = await db.getAllFromIndex("trips", "by-startedAt");
+  return all.reverse(); // plus récent en premier
+}
+
+export async function getTripPoints(tripId: string): Promise<TripPoint[]> {
+  const db = await getDB();
+  return db.getAllFromIndex("tripPoints", "by-tripId", tripId);
+}
