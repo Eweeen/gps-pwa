@@ -2,7 +2,7 @@
 
 import { JSX, useCallback, useEffect, useRef, useState } from "react";
 import { GeoJSONSource, Map as MapLibre, Marker } from "maplibre-gl";
-import { LocateFixed, X } from "lucide-react";
+import { Flag, LocateFixed, X } from "lucide-react";
 import { GraphHopperHit, GraphHopperPath } from "@/lib/map/types";
 import { useGeolocationContext } from "@/lib/context/GeolocationContext";
 import { useNavigationCamera } from "@/lib/hooks/useNavigationCamera";
@@ -19,6 +19,7 @@ import { useWakeLock } from "@/lib/hooks/useWakeLock";
 import { useSpeed } from "@/lib/hooks/useSpeed";
 import { useSpeedLimit } from "@/lib/hooks/useSpeedLimit";
 import { useTripRecorder } from "@/lib/hooks/useTripRecorder";
+import { useArrivalDetection } from "@/lib/hooks/useArrivalDetection";
 
 interface NavigationProps {
   map: MapLibre | null;
@@ -43,9 +44,6 @@ export default function Navigation({
   const userMarkerRef = useRef<Marker | null>(null);
   const userMarkerElementRef = useRef<HTMLElement | null>(null);
 
-  useWakeLock(true);
-  useTripRecorder(destination, true);
-
   const { recenter } = useNavigationCamera({
     map,
     active: true,
@@ -53,6 +51,7 @@ export default function Navigation({
     follow: followUser,
   });
   const progress = useRouteProgress(activeRoute);
+  const hasArrived = useArrivalDetection(progress.distanceRemaining);
   const { current, next, distanceToNext } = useNavigationInstructions(
     activeRoute,
     progress.distanceAlongRoute,
@@ -67,6 +66,9 @@ export default function Navigation({
   const speed = useSpeed();
   const speedLimit = useSpeedLimit(activeRoute, progress.currentPointIndex);
   const isOverLimit = speedLimit !== null && speed > speedLimit + 5; // marge de tolérance
+
+  useWakeLock(true);
+  useTripRecorder(destination);
 
   const handleRecenter = useCallback(() => {
     setFollowUser(true);
@@ -214,6 +216,27 @@ export default function Navigation({
       traveledSource.setData(progress.traveledLine);
     }
   }, [map, progress.remainingLine, progress.traveledLine]);
+
+  if (hasArrived) {
+    return (
+      <div className="absolute inset-0 z-40 bg-background flex flex-col items-center justify-center gap-6 p-6 text-center">
+        <div className="w-20 h-20 rounded-full bg-green-600 flex items-center justify-center">
+          <Flag className="text-white" size={36} />
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold">Vous êtes arrivé</h2>
+          <p className="text-sm text-foreground/60 mt-1">{destination.name}</p>
+        </div>
+        <button
+          type="button"
+          className="bg-green-600 text-white rounded-full px-8 py-3 text-lg font-semibold"
+          onClick={onExit}
+        >
+          Terminer
+        </button>
+      </div>
+    );
+  }
 
   return (
     <>

@@ -9,7 +9,7 @@ import { GraphHopperHit } from "@/lib/map/types";
 const RECORD_INTERVAL_MS = 3000;
 const FLUSH_BATCH_SIZE = 10;
 
-export function useTripRecorder(destination: GraphHopperHit, active: boolean) {
+export function useTripRecorder(destination: GraphHopperHit) {
   const { position, isSimulating } = useGeolocationContext();
   const tripIdRef = useRef<string | null>(null);
   const lastRecordRef = useRef(0);
@@ -23,7 +23,7 @@ export function useTripRecorder(destination: GraphHopperHit, active: boolean) {
   }, []);
 
   useEffect(() => {
-    if (!active || isSimulating) return;
+    if (isSimulating) return;
 
     const tripId = crypto.randomUUID();
     tripIdRef.current = tripId;
@@ -35,10 +35,10 @@ export function useTripRecorder(destination: GraphHopperHit, active: boolean) {
       tripIdRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, isSimulating]);
+  }, [isSimulating]);
 
   useEffect(() => {
-    if (!active || isSimulating || !position || !tripIdRef.current) return;
+    if (isSimulating || !position || !tripIdRef.current) return;
 
     const now = Date.now();
     if (now - lastRecordRef.current < RECORD_INTERVAL_MS) return;
@@ -57,5 +57,5 @@ export function useTripRecorder(destination: GraphHopperHit, active: boolean) {
     if (bufferRef.current.length >= FLUSH_BATCH_SIZE) {
       flushBuffer();
     }
-  }, [active, isSimulating, position, flushBuffer]);
+  }, [isSimulating, position, flushBuffer]);
 }
