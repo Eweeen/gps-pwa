@@ -19,6 +19,7 @@ interface RouteProgress {
 const OFF_ROUTE_THRESHOLD_METERS = 40;
 const OFF_ROUTE_CONFIRM_MS = 4000;
 const SEARCH_WINDOW_METERS = 800; // fenêtre de recherche autour de la dernière position connue
+const PROGRESS_THROTTLE_MS = 100; // ~10 calculs/seconde
 
 export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
   const units = "meters";
@@ -39,6 +40,7 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
   const routeLengthRef = useRef(0);
   const lastDistanceRef = useRef(0);
   const firstExceededAtRef = useRef<number | null>(null);
+  const lastComputeRef = useRef(0);
 
   useEffect(() => {
     if (!route) {
@@ -57,6 +59,13 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
   useEffect(() => {
     const line = routeLineRef.current;
     if (!line || !position) return;
+
+    // Throttle : on ignore les positions trop rapprochées dans le temps,
+    // le calcul (plusieurs turf.nearestPointOnLine) est trop lourd pour
+    // tourner à 60Hz sans faire prendre du retard au thread principal.
+    const now = Date.now();
+    if (now - lastComputeRef.current < PROGRESS_THROTTLE_MS) return;
+    lastComputeRef.current = now;
 
     const userPoint = turf.point([
       position.coords.longitude,
@@ -115,7 +124,6 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
     const currentPointIndex = globalSnap.properties.segmentIndex ?? 0;
 
     // Confirmation par durée plutôt que par nombre de lectures
-    const now = Date.now();
     if (distanceToRoute > OFF_ROUTE_THRESHOLD_METERS) {
       if (firstExceededAtRef.current === null) {
         firstExceededAtRef.current = now;
@@ -156,11 +164,6 @@ export function useRouteProgress(route: GraphHopperPath | null): RouteProgress {
       currentPointIndex,
     });
   }, [position]);
-
-  // Reset le streak/timer à chaque nouvelle route (recalcul)
-  useEffect(() => {
-    firstExceededAtRef.current = null;
-  }, [route]);
 
   return progress;
 }
