@@ -285,7 +285,7 @@ export default function Navigation({
           {/* Vitesse actuelle */}
           <div className="rounded-full size-19 bg-background flex flex-col items-center justify-center">
             <span
-              className={`text-3xl font-bold tabular-nums ${isOverLimit ? "text-red-400" : "text-foreground"}`}
+              className={`text-3xl font-bold leading-none tabular-nums ${isOverLimit ? "text-red-400" : "text-foreground"}`}
             >
               {speed}
             </span>
@@ -294,8 +294,8 @@ export default function Navigation({
 
           {/* Panneau limitation */}
           {speedLimit !== null && (
-            <div className="absolute -top-1.5 -right-1.5 w-8 h-8 rounded-full bg-white border-4 border-red-600 flex items-center justify-center shadow-md overflow-hidden">
-              <span className="text-sm font-semibold text-black leading-0">
+            <div className="absolute -top-3 -right-6 size-10 rounded-full bg-white border-4 border-red-600 flex items-center justify-center shadow-md overflow-hidden">
+              <span className="text-base font-bold text-black">
                 {speedLimit}
               </span>
             </div>

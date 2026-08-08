@@ -54,7 +54,7 @@ export interface GraphHopperPath {
   instructions: GraphHopperInstruction[];
   legs: unknown[];
   details: {
-    max_speed: GraphHopperSpeedDetail[];
+    max_speed: number[][];
   };
   ascend: number;
   descend: number;

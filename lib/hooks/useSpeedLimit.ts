@@ -13,10 +13,9 @@ export function useSpeedLimit(
 
     const match = details.find(
       (detail) =>
-        currentPointIndex >= detail.startIndex &&
-        currentPointIndex < detail.endIndex,
+        currentPointIndex >= detail[0] && currentPointIndex < detail[1],
     );
 
-    return match?.maxSpeed ?? null;
+    return match?.[2] ?? null;
   }, [route, currentPointIndex]);
 }
