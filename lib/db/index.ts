@@ -43,7 +43,7 @@ interface AppDB extends DBSchema {
 }
 
 const DB_NAME = "gps-app-db";
-const DB_VERSION = 2; // 👈 incrémenté depuis 1
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<AppDB>> | null = null;
 

@@ -11,6 +11,8 @@ import { useViewportHeight } from "@/lib/hooks/useViewportHeight";
 import { GraphHopperHit, GraphHopperPath } from "@/lib/map/types";
 import Destination from "@/components/Destination";
 import Navigation from "@/components/Navigation";
+import { exportAllTrips } from "@/lib/db/tripHistory";
+import { downloadJson } from "@/lib/exportUtils";
 
 type Screen =
   | { mode: "idle" }
@@ -70,6 +72,19 @@ export default function Home(): JSX.Element {
               route={screen.route}
               onExit={() => setScreen({ mode: "idle" })}
             />
+          )}
+
+          {process.env.NODE_ENV === "development" && (
+            <button
+              type="button"
+              className="absolute bottom-4 left-1/2 -translate-x-1/2 text-orange-500 font-bold underline"
+              onClick={async () => {
+                const data = await exportAllTrips();
+                downloadJson(data, `trips-export-${Date.now()}.json`);
+              }}
+            >
+              Exporter les trajets (dev)
+            </button>
           )}
         </GeolocationGate>
       </div>

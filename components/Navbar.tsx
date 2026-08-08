@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { JSX, useState } from "react";
 import Search from "./Search";
 import { GraphHopperHit } from "@/lib/map/types";
+import Settings from "./Settings";
 
 interface NavbarProps {
   onSearchSelect: (result: GraphHopperHit) => void;
@@ -39,14 +40,18 @@ export default function Navbar({ onSearchSelect }: NavbarProps): JSX.Element {
             <ChevronLeft width={24} height={24} className="text-foreground" />
           </button>
         )}
-        <input
-          type="text"
-          placeholder="Rechercher..."
-          className="w-full h-full px-4 bg-transparent text-foreground placeholder:text-foreground/50 focus:outline-none"
-          onFocus={() => setSearchModalOpen(true)}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
+        {paramsModalOpen ? (
+          <h2 className="w-full text-2xl font-bold px-2">Paramètres</h2>
+        ) : (
+          <input
+            type="text"
+            placeholder="Rechercher..."
+            className="w-full h-full px-4 bg-transparent text-foreground placeholder:text-foreground/50 focus:outline-none"
+            onFocus={() => setSearchModalOpen(true)}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        )}
         {!searchModalOpen && (
           <button
             className="h-full px-4"
@@ -70,6 +75,7 @@ export default function Navbar({ onSearchSelect }: NavbarProps): JSX.Element {
             {searchModalOpen && (
               <Search query={searchQuery} onSelect={handleSearchSelect} />
             )}
+            {paramsModalOpen && <Settings />}
           </motion.div>
         )}
       </AnimatePresence>

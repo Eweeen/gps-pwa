@@ -1,5 +1,10 @@
 import { getDB, Trip, TripPoint } from "./index";
 
+export interface TripExport {
+  trip: Trip;
+  points: TripPoint[];
+}
+
 export async function createTrip(
   id: string,
   destinationName: string,
@@ -47,4 +52,38 @@ export async function getAllTrips(): Promise<Trip[]> {
 export async function getTripPoints(tripId: string): Promise<TripPoint[]> {
   const db = await getDB();
   return db.getAllFromIndex("tripPoints", "by-tripId", tripId);
+}
+
+export async function exportAllTrips(): Promise<TripExport[]> {
+  const trips = await getAllTrips();
+  const db = await getDB();
+
+  const exports = await Promise.all(
+    trips.map(async (trip) => ({
+      trip,
+      points: await db.getAllFromIndex("tripPoints", "by-tripId", trip.id),
+    })),
+  );
+
+  return exports;
+}
+
+export async function exportTrip(tripId: string): Promise<TripExport | null> {
+  const db = await getDB();
+  const trip = await db.get("trips", tripId);
+  if (!trip) return null;
+
+  const points = await db.getAllFromIndex("tripPoints", "by-tripId", tripId);
+  return { trip, points };
+}
+
+export async function importTrips(data: TripExport[]): Promise<void> {
+  const db = await getDB();
+
+  for (const { trip, points } of data) {
+    await db.put("trips", trip);
+    const tx = db.transaction("tripPoints", "readwrite");
+    await Promise.all(points.map((p) => tx.store.put(p)));
+    await tx.done;
+  }
 }
