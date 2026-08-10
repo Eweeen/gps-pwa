@@ -5,6 +5,10 @@ export interface TripExport {
   points: TripPoint[];
 }
 
+export interface TripWithPoints extends Trip {
+  points: TripPoint[];
+}
+
 export async function createTrip(
   id: string,
   destinationName: string,
@@ -52,6 +56,34 @@ export async function getAllTrips(): Promise<Trip[]> {
 export async function getTripPoints(tripId: string): Promise<TripPoint[]> {
   const db = await getDB();
   return db.getAllFromIndex("tripPoints", "by-tripId", tripId);
+}
+
+export async function deleteTrip(tripId: string): Promise<void> {
+  const db = await getDB();
+  await db.delete("trips", tripId);
+
+  const tx = db.transaction("tripPoints", "readwrite");
+  const points = await db.getAllFromIndex("tripPoints", "by-tripId", tripId);
+  await Promise.all(points.map((p) => tx.store.delete(p.id!)));
+  await tx.done;
+}
+
+export async function getTripsWithPoints(): Promise<TripWithPoints[]> {
+  const trips = await getAllTrips();
+  const db = await getDB();
+
+  const tripsWithPoints: TripWithPoints[] = await Promise.all(
+    trips.map(async (trip) => {
+      const points = await db.getAllFromIndex(
+        "tripPoints",
+        "by-tripId",
+        trip.id,
+      );
+      return { ...trip, points };
+    }),
+  );
+
+  return tripsWithPoints;
 }
 
 export async function exportAllTrips(): Promise<TripExport[]> {

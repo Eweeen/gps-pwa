@@ -2,7 +2,7 @@
 
 import { JSX } from "react";
 import ImportData from "./ImportData";
-import TripList from "./TripList";
+import TripList from "./trip/TripList";
 
 export default function Settings(): JSX.Element {
   return (

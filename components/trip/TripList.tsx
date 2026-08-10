@@ -1,15 +1,15 @@
 "use client";
 
-import { Trip } from "@/lib/db";
-import { getAllTrips } from "@/lib/db/tripHistory";
+import { getTripsWithPoints, TripWithPoints } from "@/lib/db/tripHistory";
 import { JSX, useEffect, useState } from "react";
+import TripItem from "./TripItem";
 
 export default function TripList(): JSX.Element {
-  const [trips, setTrips] = useState<Trip[]>([]);
+  const [trips, setTrips] = useState<TripWithPoints[]>([]);
 
   useEffect(() => {
     const fetchTrips = async () => {
-      const tripsData = await getAllTrips();
+      const tripsData = await getTripsWithPoints();
       setTrips(tripsData);
     };
 
@@ -18,17 +18,16 @@ export default function TripList(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">Trajets</h2>
+      <h2 className="text-xl font-semibold">Trajets ({trips.length})</h2>
 
       {trips.length === 0 ? (
         <p>Aucun trajet enregistré.</p>
       ) : (
-        <ul>
+        <ul className="flex flex-col gap-2">
           {trips.map((trip) => (
-            <li key={trip.id}>
-              {trip.destinationName} - Started at:{" "}
-              {new Date(trip.startedAt).toLocaleString()}
-            </li>
+            <>
+              {trip.points.length > 1 && <TripItem key={trip.id} trip={trip} />}
+            </>
           ))}
         </ul>
       )}
